@@ -8,33 +8,23 @@ Inspect **Actors**, **ActorTemplates**, **WorkerPools**, and **Workers** live fr
 
 ## Installation
 
-### Option 1: Download a pre-built binary (Recommended)
+### Option 1: Quick install script (Recommended)
 
-Grab the latest release archive for your OS/architecture from [GitHub Releases](https://github.com/spichen/ate9s/releases/latest):
-
-#### macOS (Apple Silicon)
 ```bash
-VERSION=$(curl -s https://api.github.com/repos/spichen/ate9s/releases/latest | grep '"tag_name"' | cut -d '"' -f 4)
-curl -sSL "https://github.com/spichen/ate9s/releases/download/${VERSION}/ate9s_${VERSION#v}_darwin_arm64.tar.gz" | tar -xz
-sudo mv ate9s /usr/local/bin/
+curl -sSL https://raw.githubusercontent.com/spichen/ate9s/main/install.sh | sh
 ```
 
-#### macOS (Intel)
+Optional overrides:
 ```bash
-VERSION=$(curl -s https://api.github.com/repos/spichen/ate9s/releases/latest | grep '"tag_name"' | cut -d '"' -f 4)
-curl -sSL "https://github.com/spichen/ate9s/releases/download/${VERSION}/ate9s_${VERSION#v}_darwin_amd64.tar.gz" | tar -xz
-sudo mv ate9s /usr/local/bin/
+# Pin a specific version or custom install directory
+VERSION=v0.1.0 INSTALL_DIR=~/.local/bin curl -sSL https://raw.githubusercontent.com/spichen/ate9s/main/install.sh | sh
 ```
 
-#### Linux (amd64 / arm64)
-```bash
-ARCH=amd64 # or arm64
-VERSION=$(curl -s https://api.github.com/repos/spichen/ate9s/releases/latest | grep '"tag_name"' | cut -d '"' -f 4)
-curl -sSL "https://github.com/spichen/ate9s/releases/download/${VERSION}/ate9s_${VERSION#v}_linux_${ARCH}.tar.gz" | tar -xz
-sudo mv ate9s /usr/local/bin/
-```
+### Option 2: Download a pre-built binary manually
 
-### Option 2: Install with Go
+Grab the latest release archive for your OS/architecture from [GitHub Releases](https://github.com/spichen/ate9s/releases/latest) (macOS, Linux, Windows).
+
+### Option 3: Install with Go
 
 Requires Go 1.27+:
 
@@ -42,7 +32,7 @@ Requires Go 1.27+:
 go install github.com/spichen/ate9s@latest
 ```
 
-### Option 3: Build from source
+### Option 4: Build from source
 
 ```bash
 git clone https://github.com/spichen/ate9s.git
