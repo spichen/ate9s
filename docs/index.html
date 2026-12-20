@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ate9s — k9s-style Real-Time TUI for Agent Substrate</title>
+  <link rel="icon" type="image/png" href="logo.png" />
   <meta name="description" content="A k9s-style real-time Terminal User Interface for Agent Substrate. Inspect Actors, ActorTemplates, WorkerPools, and Workers live from your terminal." />
   <style>
     :root {
@@ -76,6 +77,24 @@
       padding: 2px 7px;
       border-radius: 999px;
       letter-spacing: 0.04em;
+    }
+
+    .logo-img {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      object-fit: cover;
+    }
+
+    .hero-logo {
+      width: 148px;
+      height: 148px;
+      border-radius: 24px;
+      border: 1px solid rgba(0, 215, 255, 0.3);
+      box-shadow: 0 16px 48px rgba(0, 215, 255, 0.16), 0 8px 24px rgba(0, 0, 0, 0.5);
+      margin: 0 auto 22px;
+      display: block;
     }
 
     .nav-links {
@@ -495,6 +514,7 @@
   <div class="container">
     <nav>
       <div class="logo">
+        <img class="logo-img" src="logo.png" alt="ate9s logo" />
         ate9s <span class="logo-badge">TUI</span>
       </div>
       <div class="nav-links">
@@ -507,6 +527,7 @@
     </nav>
 
     <header class="hero">
+      <img class="hero-logo" src="logo.png" alt="ate9s mascot — green octopus operating a terminal" />
       <div class="eyebrow"><span class="dot"></span> Built with Go + Bubble Tea</div>
       <h1><span class="accent">k9s</span>-style real-time TUI<br />for Agent Substrate</h1>
       <p class="subtitle">

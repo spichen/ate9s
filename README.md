@@ -1,6 +1,13 @@
-# ate9s
+<p align="center">
+  <img src="docs/logo.png" alt="ate9s logo" width="180" />
+</p>
 
-A `k9s`-style real-time Terminal User Interface (TUI) for [Agent Substrate](https://github.com/agent-substrate/substrate).
+<h1 align="center">ate9s</h1>
+
+<p align="center">
+  A <code>k9s</code>-style real-time Terminal User Interface (TUI) for <a href="https://github.com/agent-substrate/substrate">Agent Substrate</a>.<br />
+  <a href="https://spichen.github.io/ate9s/"><strong>Website &amp; Interactive Preview →</strong></a>
+</p>
 
 Inspect **Actors**, **ActorTemplates**, **WorkerPools**, and **Workers** live from your terminal with instant Kubernetes `WorkerPool` watch updates, `:` command navigation, `/` filtering, and a built-in YAML viewer.
 
