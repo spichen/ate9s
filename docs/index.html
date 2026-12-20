@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ate9s — k9s-style Real-Time TUI for Agent Substrate</title>
+  <meta name="description" content="A k9s-style real-time Terminal User Interface for Agent Substrate. Inspect Actors, ActorTemplates, WorkerPools, and Workers live from your terminal." />
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --bg-elevated: #111827;
+      --bg-card: #141b26;
+      --border: #243044;
+      --border-strong: #33445e;
+      --text: #e6edf3;
+      --muted: #8b98ab;
+      --cyan: #00d7ff;
+      --orange: #ffa500;
+      --green: #3fb950;
+      --yellow: #d29922;
+      --red: #f85149;
+      --select-bg: #005f87;
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background:
+        radial-gradient(900px 480px at 50% -120px, rgba(0, 215, 255, 0.14), transparent 70%),
+        radial-gradient(700px 420px at 85% 10%, rgba(255, 165, 0, 0.08), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Nav */
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 0;
+      border-bottom: 1px solid rgba(36, 48, 68, 0.6);
+    }
+
+    .logo {
+      font-family: var(--mono);
+      font-weight: 800;
+      font-size: 1.25rem;
+      letter-spacing: -0.02em;
+      color: var(--orange);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #000;
+      background: var(--cyan);
+      padding: 2px 7px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 0.92rem;
+    }
+
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    /* Hero */
+    .hero {
+      text-align: center;
+      padding: 68px 0 44px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--cyan);
+      background: rgba(0, 215, 255, 0.08);
+      border: 1px solid rgba(0, 215, 255, 0.25);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+
+    .eyebrow .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    h1 {
+      font-size: clamp(2.3rem, 5vw, 3.6rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      margin-bottom: 18px;
+    }
+
+    h1 .accent {
+      background: linear-gradient(90deg, var(--orange), var(--cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      max-width: 660px;
+      margin: 0 auto 30px;
+      color: var(--muted);
+      font-size: 1.1rem;
+    }
+
+    .install-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 10px 12px 10px 18px;
+      max-width: 100%;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      margin-bottom: 22px;
+    }
+
+    .install-bar code {
+      font-family: var(--mono);
+      font-size: 0.88rem;
+      color: var(--text);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .install-bar code .prompt { color: var(--orange); user-select: none; margin-right: 6px; }
+
+    .copy-btn {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #000;
+      background: var(--cyan);
+      border: none;
+      border-radius: 6px;
+      padding: 7px 12px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    .copy-btn:hover { opacity: 0.9; }
+    .copy-btn:active { transform: scale(0.97); }
+
+    .hero-actions {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      background: var(--bg-elevated);
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .btn:hover {
+      border-color: var(--cyan);
+      background: rgba(0, 215, 255, 0.08);
+      text-decoration: none;
+    }
+
+    /* Interactive Terminal Preview */
+    .terminal-wrap {
+      margin: 28px auto 72px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: #0d1117;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+
+    .terminal-chrome {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: #161b22;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .chrome-dots { display: flex; gap: 7px; }
+    .chrome-dots span {
+      width: 11px; height: 11px; border-radius: 50%;
+      display: inline-block;
+    }
+    .chrome-dots .r { background: #ff5f56; }
+    .chrome-dots .y { background: #ffbd2e; }
+    .chrome-dots .g { background: #27c93f; }
+
+    .tui-body {
+      padding: 16px 18px 14px;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+
+    .tui-header {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .tui-brand { color: var(--orange); font-weight: 700; }
+    .tui-demo-pill {
+      background: var(--yellow);
+      color: #000;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 0.72rem;
+      margin-left: 6px;
+    }
+    .tui-kv .k { color: var(--orange); font-weight: 700; }
+    .tui-kv .v { color: var(--text); }
+    .tui-keys { color: var(--muted); text-align: right; }
+    .tui-keys .hk { color: var(--cyan); font-weight: 700; }
+
+    .tui-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .tui-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .tui-tab {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      border: none;
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      background: #1e2430;
+      color: var(--muted);
+      transition: background 0.12s, color 0.12s;
+    }
+
+    .tui-tab.active {
+      background: var(--cyan);
+      color: #000;
+      font-weight: 700;
+    }
+
+    .tui-filter {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      background: #0b0f17;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 4px 10px;
+      border-radius: 4px;
+      width: 210px;
+      outline: none;
+    }
+
+    .tui-filter:focus { border-color: var(--cyan); }
+
+    .tui-frame {
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 10px 12px;
+      overflow-x: auto;
+      min-height: 195px;
+    }
+
+    .tui-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .tui-table th {
+      color: var(--cyan);
+      font-weight: 700;
+      padding: 4px 12px 6px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tui-table td {
+      padding: 5px 12px 5px 6px;
+      cursor: pointer;
+    }
+
+    .tui-table tbody tr:hover { background: rgba(0, 215, 255, 0.08); }
+    .tui-table tbody tr.selected {
+      background: var(--select-bg);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .st-ok { color: var(--green); }
+    .st-warn { color: var(--yellow); }
+    .st-err { color: var(--red); }
+    .tui-table tbody tr.selected .st-ok,
+    .tui-table tbody tr.selected .st-warn,
+    .tui-table tbody tr.selected .st-err { color: #fff; }
+
+    .tui-yaml-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      color: var(--orange);
+      font-weight: 700;
+    }
+
+    .tui-back-btn {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      background: #1e2430;
+      color: var(--cyan);
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      padding: 2px 8px;
+      cursor: pointer;
+    }
+
+    .tui-yaml pre {
+      color: #c9d1d9;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    .tui-footer {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 0.76rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Sections */
+    section { padding: 40px 0; }
+
+    h2 {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 22px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .card h3 {
+      font-size: 1rem;
+      margin-bottom: 8px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card h3 .tag {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--cyan);
+      background: rgba(0, 215, 255, 0.1);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .card p { color: var(--muted); font-size: 0.92rem; }
+
+    /* Install & Keys 2-col */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+    }
+
+    .code-block {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-family: var(--mono);
+      font-size: 0.83rem;
+      overflow-x: auto;
+      margin-top: 10px;
+      color: var(--text);
+    }
+
+    .code-block .comment { color: var(--muted); }
+
+    .keys-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    .keys-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid rgba(36, 48, 68, 0.6);
+    }
+
+    .keys-table td:first-child {
+      font-family: var(--mono);
+      color: var(--cyan);
+      font-weight: 700;
+      white-space: nowrap;
+      width: 38%;
+    }
+
+    .keys-table td:last-child { color: var(--muted); }
+
+    footer {
+      margin-top: 48px;
+      padding: 28px 0 44px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    @media (max-width: 640px) {
+      .tui-keys { text-align: left; }
+      .tui-filter { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav>
+      <div class="logo">
+        ate9s <span class="logo-badge">TUI</span>
+      </div>
+      <div class="nav-links">
+        <a href="#preview">Preview</a>
+        <a href="#features">Features</a>
+        <a href="#install">Install</a>
+        <a href="#keys">Keybindings</a>
+        <a href="https://github.com/spichen/ate9s" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <div class="eyebrow"><span class="dot"></span> Built with Go + Bubble Tea</div>
+      <h1><span class="accent">k9s</span>-style real-time TUI<br />for Agent Substrate</h1>
+      <p class="subtitle">
+        Watch <strong>Actors</strong>, <strong>ActorTemplates</strong>, <strong>WorkerPools</strong>, and <strong>Workers</strong> live from your terminal — with zero-config cluster auth, instant CRD watches, and built-in YAML inspection.
+      </p>
+
+      <div class="install-bar">
+        <code id="install-cmd"><span class="prompt">$</span>curl -sSL https://raw.githubusercontent.com/spichen/ate9s/main/install.sh | sh</code>
+        <button class="copy-btn" id="copy-btn" type="button">Copy</button>
+      </div>
+
+      <div class="hero-actions">
+        <a class="btn" href="https://github.com/spichen/ate9s/releases/latest" target="_blank" rel="noopener">Download Release</a>
+        <a class="btn" href="https://github.com/spichen/ate9s" target="_blank" rel="noopener">View on GitHub</a>
+      </div>
+    </header>
+
+    <!-- Interactive Preview -->
+    <div id="preview" class="terminal-wrap" aria-label="Interactive ate9s terminal preview">
+      <div class="terminal-chrome">
+        <div class="chrome-dots"><span class="r"></span><span class="y"></span><span class="g"></span></div>
+        <div>ate9s --demo — interactive preview (click tabs or any row for YAML)</div>
+        <div>zsh</div>
+      </div>
+      <div class="tui-body">
+        <div class="tui-header">
+          <div>
+            <div><span class="tui-brand">ate9s</span> <span style="color:var(--muted)">— Substrate Live TUI</span> <span class="tui-demo-pill">DEMO</span></div>
+            <div class="tui-kv"><span class="k">Context:</span> <span class="v">kind-substrate-demo</span> &nbsp; <span class="k">Atespace:</span> <span class="v">all</span></div>
+            <div class="tui-kv"><span class="k">API:</span> <span class="v">pf://ate-system/api</span> &nbsp; <span class="k">Updated:</span> <span class="v" id="tui-clock">live</span> (2s)</div>
+          </div>
+          <div class="tui-keys">
+            <div><span class="hk">&lt;1-4&gt;</span> Views &nbsp; <span class="hk">&lt;:&gt;</span> Command</div>
+            <div><span class="hk">&lt;/&gt;</span> Filter &nbsp; <span class="hk">&lt;a&gt;</span> Atespace</div>
+            <div><span class="hk">&lt;y/⏎&gt;</span> YAML &nbsp; <span class="hk">&lt;?&gt;</span> Help</div>
+          </div>
+        </div>
+
+        <div class="tui-controls">
+          <div class="tui-tabs" id="tui-tabs"></div>
+          <input class="tui-filter" id="tui-filter" type="text" placeholder="/ filter rows..." aria-label="Filter preview rows" />
+        </div>
+
+        <div class="tui-frame" id="tui-frame"></div>
+
+        <div class="tui-footer">
+          <span id="tui-status">Showing 4 actors</span>
+          <span>Click any row to inspect YAML • Keys 1–4 switch views</span>
+        </div>
+      </div>
+    </div>
+
+    <section id="features">
+      <h2>Designed for Agent Substrate</h2>
+      <div class="grid">
+        <div class="card">
+          <h3><span class="tag">LIVE</span> Unified Control Plane + CRDs</h3>
+          <p>Watches <code>WorkerPool</code> CRDs in real time via a Kubernetes SharedInformer while polling <code>ate-api-server</code> gRPC for Actors, ActorTemplates, and Workers.</p>
+        </div>
+        <div class="card">
+          <h3><span class="tag">AUTH</span> Zero-Config Connection</h3>
+          <p>Reads your active kubeconfig, verifies TLS via Substrate's <code>ClusterTrustBundle</code>, mints &amp; auto-refreshes an <code>ate-client</code> token, and auto port-forwards to <code>ate-system/api</code>.</p>
+        </div>
+        <div class="card">
+          <h3><span class="tag">UX</span> Familiar k9s Muscle Memory</h3>
+          <p>Switch views with <code>1-4</code> or <code>:wp</code> / <code>:at</code> / <code>:ac</code> / <code>:wk</code>, filter live with <code>/</code>, cycle atespaces with <code>a</code>, and press <code>y</code> or <code>Enter</code> for full YAML.</p>
+        </div>
+        <div class="card">
+          <h3><span class="tag">BIN</span> Single Static Binary</h3>
+          <p>Zero runtime dependencies. Pre-built for macOS (Apple Silicon &amp; Intel), Linux (amd64 &amp; arm64), and Windows — plus a <code>--demo</code> mode to try without a cluster.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <h2>Install &amp; Run</h2>
+      <div class="two-col">
+        <div class="card">
+          <h3>Install</h3>
+          <p>Use the install script (verifies SHA-256 checksums) or install directly with Go:</p>
+          <div class="code-block">
+<span class="comment"># macOS &amp; Linux (recommended)</span>
+curl -sSL https://raw.githubusercontent.com/spichen/ate9s/main/install.sh | sh
+
+<span class="comment"># Or with Go 1.27+</span>
+go install github.com/spichen/ate9s@latest</div>
+        </div>
+
+        <div class="card">
+          <h3>Quick Usage</h3>
+          <p>Run against your current kubeconfig context or explore with synthetic data:</p>
+          <div class="code-block">
+<span class="comment"># Connect to active cluster</span>
+ate9s
+
+<span class="comment"># Preview without a cluster</span>
+ate9s --demo
+
+<span class="comment"># Start on WorkerPools or scope to an atespace</span>
+ate9s --view pools
+ate9s --view templates --atespace prod</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="keys">
+      <h2>Keybindings &amp; Commands</h2>
+      <div class="card">
+        <table class="keys-table">
+          <tr><td>1 / 2 / 3 / 4</td><td>Switch between Actors, ActorTemplates, WorkerPools, and Workers</td></tr>
+          <tr><td>Tab / Shift+Tab</td><td>Cycle through resource views</td></tr>
+          <tr><td>:</td><td>Command bar (<code>:actors</code>, <code>:templates</code>, <code>:pools</code>, <code>:workers</code>, <code>:atespace &lt;name&gt;</code>, <code>:q</code>)</td></tr>
+          <tr><td>/</td><td>Live case-insensitive substring filter across all columns (<code>Esc</code> to clear)</td></tr>
+          <tr><td>a</td><td>Cycle active atespace filter</td></tr>
+          <tr><td>Enter / y</td><td>Inspect selected resource YAML in a scrollable viewport</td></tr>
+          <tr><td>r / ? / q</td><td>Force refresh / Help overlay / Quit</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <div><strong style="color:var(--orange)">ate9s</strong> — Open-source TUI for <a href="https://github.com/agent-substrate/substrate" target="_blank" rel="noopener">Agent Substrate</a></div>
+      <div>
+        <a href="https://github.com/spichen/ate9s" target="_blank" rel="noopener">GitHub</a> &nbsp;·&nbsp;
+        <a href="https://github.com/spichen/ate9s/releases" target="_blank" rel="noopener">Releases</a> &nbsp;·&nbsp;
+        <a href="https://github.com/spichen/ate9s/blob/main/install.sh" target="_blank" rel="noopener">install.sh</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // Copy install command
+    const copyBtn = document.getElementById("copy-btn");
+    copyBtn.addEventListener("click", async () => {
+      const cmd = "curl -sSL https://raw.githubusercontent.com/spichen/ate9s/main/install.sh | sh";
+      try {
+        await navigator.clipboard.writeText(cmd);
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => (copyBtn.textContent = "Copy"), 1800);
+      } catch {
+        copyBtn.textContent = "Select & Copy";
+      }
+    });
+
+    // Interactive TUI preview data
+    const VIEWS = [
+      {
+        id: "actors",
+        key: "1",
+        label: "Actors",
+        cols: ["ATESPACE", "NAME", "TEMPLATE", "STATE", "WORKER POD", "IPS", "VER", "AGE"],
+        rows: [
+          {
+            cells: ["prod", "coding-agent-01", "prod/claude-sandbox", "RUNNING", "ate-workers/gvisor-pool-abc12", "10.244.1.18", "44", "4h"],
+            stateIdx: 3,
+            yaml: `metadata:\n  atespace: prod\n  name: coding-agent-01\n  version: "44"\nactorTemplate:\n  atespace: prod\n  name: claude-sandbox\nstatus:\n  state: ACTOR_STATE_RUNNING\n  workerAssignment:\n    workerNamespace: ate-workers\n    workerPod: gvisor-pool-abc12\n    workerPodIps:\n      - 10.244.1.18`
+          },
+          {
+            cells: ["prod", "coding-agent-02", "prod/claude-sandbox", "SUSPENDED", "<none>", "-", "17", "90m"],
+            stateIdx: 3,
+            yaml: `metadata:\n  atespace: prod\n  name: coding-agent-02\n  version: "17"\nactorTemplate:\n  atespace: prod\n  name: claude-sandbox\nstatus:\n  state: ACTOR_STATE_SUSPENDED`
+          },
+          {
+            cells: ["prod", "research-bot-07", "prod/python-microvm", "RUNNING", "ate-workers/microvm-pool-xyz90", "10.244.2.41", "9", "22m"],
+            stateIdx: 3,
+            yaml: `metadata:\n  atespace: prod\n  name: research-bot-07\n  version: "9"\nactorTemplate:\n  atespace: prod\n  name: python-microvm\nstatus:\n  state: ACTOR_STATE_RUNNING\n  workerAssignment:\n    workerNamespace: ate-workers\n    workerPod: microvm-pool-xyz90`
+          },
+          {
+            cells: ["staging", "eval-runner-04", "staging/node-runner", "CRASHED", "<none>", "-", "3", "6m"],
+            stateIdx: 3,
+            yaml: `metadata:\n  atespace: staging\n  name: eval-runner-04\n  version: "3"\nactorTemplate:\n  atespace: staging\n  name: node-runner\nstatus:\n  state: ACTOR_STATE_CRASHED`
+          }
+        ]
+      },
+      {
+        id: "templates",
+        key: "2",
+        label: "ActorTemplates",
+        cols: ["ATESPACE", "NAME", "GOLDEN TAG", "STATUS", "AGE"],
+        rows: [
+          {
+            cells: ["prod", "claude-sandbox", "golden-claude-v4", "READY", "2d"],
+            stateIdx: 3,
+            yaml: `metadata:\n  atespace: prod\n  name: claude-sandbox\nstatus:\n  goldenSnapshotStatus:\n    goldenTag:\n      atespace: prod\n      name: golden-claude-v4`
+          },
+          {
+            cells: ["prod", "python-microvm", "golden-py312-v2", "READY", "12h"],
+            stateIdx: 3,
+            yaml: `metadata:\n  atespace: prod\n  name: python-microvm\nstatus:\n  goldenSnapshotStatus:\n    goldenTag:\n      atespace: prod\n      name: golden-py312-v2`
+          },
+          {
+            cells: ["staging", "node-runner", "DISABLED", "ERROR", "3h"],
+            stateIdx: 3,
+            yaml: `metadata:\n  atespace: staging\n  name: node-runner\nsnapshotConfig:\n  goldenSnapshotConfig:\n    mode: GOLDEN_SNAPSHOT_MODE_DISABLED\nstatus:\n  goldenSnapshotStatus:\n    errorMessage: golden snapshot disabled by config`
+          }
+        ]
+      },
+      {
+        id: "pools",
+        key: "3",
+        label: "WorkerPools",
+        cols: ["NAMESPACE", "NAME", "CLASS", "READY", "SANDBOX CONFIG", "RESOLVED", "IMAGE", "AGE"],
+        rows: [
+          {
+            cells: ["ate-workers", "gvisor-pool", "gvisor", "5/5 (spec 5)", "gvisor-default-v1", "True", "ateworker-gvisor:latest", "3d"],
+            stateIdx: 5,
+            yaml: `apiVersion: ate.dev/v1alpha1\nkind: WorkerPool\nmetadata:\n  name: gvisor-pool\n  namespace: ate-workers\nspec:\n  replicas: 5\n  workerImage: gcr.io/substrate/ateworker-gvisor:latest\n  sandboxClasses:\n    - name: gvisor\nstatus:\n  replicas: 5\n  readyReplicas: 5`
+          },
+          {
+            cells: ["ate-workers", "microvm-pool", "microvm", "2/3 (spec 3)", "microvm-kvm-v1", "True", "ateworker-microvm:latest", "18h"],
+            stateIdx: 5,
+            yaml: `apiVersion: ate.dev/v1alpha1\nkind: WorkerPool\nmetadata:\n  name: microvm-pool\n  namespace: ate-workers\nspec:\n  replicas: 3\n  workerImage: gcr.io/substrate/ateworker-microvm:latest\n  sandboxClasses:\n    - name: microvm\nstatus:\n  replicas: 3\n  readyReplicas: 2`
+          }
+        ]
+      },
+      {
+        id: "workers",
+        key: "4",
+        label: "Workers",
+        cols: ["NAME", "POOL", "CLASS", "STATE", "ACTORS", "CPU", "MEMORY", "POD", "AGE"],
+        rows: [
+          {
+            cells: ["wkr-gvisor-01", "gvisor-pool", "gvisor", "ACTIVE", "3/10", "1500m/4", "3Gi/16Gi", "ate-workers/gvisor-pool-abc12", "24h"],
+            stateIdx: 3,
+            yaml: `metadata:\n  name: wkr-gvisor-01\nworkerNamespace: ate-workers\nworkerPool: gvisor-pool\nsandboxClass: gvisor\nstatus:\n  state: WORKER_STATE_ACTIVE\n  allocated:\n    actors: 3\n  capacity:\n    actors: 10`
+          },
+          {
+            cells: ["wkr-microvm-01", "microvm-pool", "microvm", "ACTIVE", "1/4", "2/8", "4Gi/32Gi", "ate-workers/microvm-pool-xyz90", "10h"],
+            stateIdx: 3,
+            yaml: `metadata:\n  name: wkr-microvm-01\nworkerNamespace: ate-workers\nworkerPool: microvm-pool\nsandboxClass: microvm\nstatus:\n  state: WORKER_STATE_ACTIVE\n  allocated:\n    actors: 1\n  capacity:\n    actors: 4`
+          }
+        ]
+      }
+    ];
+
+    let activeViewIdx = 0;
+    let selectedRowIdx = 0;
+    let yamlItem = null;
+    let filterText = "";
+
+    const tabsEl = document.getElementById("tui-tabs");
+    const frameEl = document.getElementById("tui-frame");
+    const filterEl = document.getElementById("tui-filter");
+    const statusEl = document.getElementById("tui-status");
+    const clockEl = document.getElementById("tui-clock");
+
+    function stateClass(val) {
+      if (["RUNNING", "READY", "ACTIVE", "True"].includes(val)) return "st-ok";
+      if (["SUSPENDED", "RESUMING", "BUILDING"].includes(val)) return "st-warn";
+      if (["CRASHED", "ERROR", "False"].includes(val)) return "st-err";
+      return "";
+    }
+
+    function render() {
+      // Tabs
+      tabsEl.innerHTML = "";
+      VIEWS.forEach((v, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tui-tab" + (i === activeViewIdx ? " active" : "");
+        btn.textContent = `[${v.key}] ${v.label} (${v.rows.length})`;
+        btn.onclick = () => {
+          activeViewIdx = i;
+          selectedRowIdx = 0;
+          yamlItem = null;
+          render();
+        };
+        tabsEl.appendChild(btn);
+      });
+
+      const view = VIEWS[activeViewIdx];
+      if (yamlItem) {
+        frameEl.innerHTML = `
+          <div class="tui-yaml">
+            <div class="tui-yaml-head">
+              <span>YAML: ${yamlItem.title}</span>
+              <button class="tui-back-btn" id="yaml-back" type="button">Esc / Back</button>
+            </div>
+            <pre></pre>
+          </div>`;
+        frameEl.querySelector("pre").textContent = yamlItem.yaml;
+        document.getElementById("yaml-back").onclick = () => { yamlItem = null; render(); };
+        statusEl.textContent = `Inspecting ${yamlItem.title}`;
+        return;
+      }
+
+      const needle = filterText.trim().toLowerCase();
+      const filtered = view.rows.filter(r =>
+        !needle || r.cells.some(c => c.toLowerCase().includes(needle))
+      );
+
+      if (selectedRowIdx >= filtered.length) selectedRowIdx = Math.max(0, filtered.length - 1);
+
+      let html = `<table class="tui-table"><thead><tr>`;
+      view.cols.forEach(c => { html += `<th>${c}</th>`; });
+      html += `</tr></thead><tbody>`;
+      if (filtered.length === 0) {
+        html += `<tr><td colspan="${view.cols.length}" style="color:var(--muted);padding:16px 6px;">No matching ${view.label.toLowerCase()} found.</td></tr>`;
+      } else {
+        filtered.forEach((r, idx) => {
+          html += `<tr data-idx="${idx}" class="${idx === selectedRowIdx ? "selected" : ""}">`;
+          r.cells.forEach((cell, ci) => {
+            const cls = ci === r.stateIdx ? stateClass(cell) : "";
+            html += `<td class="${cls}">${cell}</td>`;
+          });
+          html += `</tr>`;
+        });
+      }
+      html += `</tbody></table>`;
+      frameEl.innerHTML = html;
+
+      frameEl.querySelectorAll("tbody tr[data-idx]").forEach(tr => {
+        tr.onclick = () => {
+          const idx = Number(tr.dataset.idx);
+          selectedRowIdx = idx;
+          const row = filtered[idx];
+          yamlItem = {
+            title: `${view.label.slice(0, -1)} ${row.cells[0]}/${row.cells[1]}`,
+            yaml: row.yaml
+          };
+          render();
+        };
+      });
+
+      statusEl.textContent = `Showing ${filtered.length} ${view.label.toLowerCase()}` + (needle ? ` (filter: /${needle})` : "");
+    }
+
+    filterEl.addEventListener("input", (e) => {
+      filterText = e.target.value;
+      yamlItem = null;
+      render();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (document.activeElement === filterEl) {
+        if (e.key === "Escape") { filterEl.value = ""; filterText = ""; filterEl.blur(); render(); }
+        return;
+      }
+      if (e.key >= "1" && e.key <= "4") {
+        activeViewIdx = Number(e.key) - 1;
+        selectedRowIdx = 0;
+        yamlItem = null;
+        render();
+      } else if (e.key === "Escape" && yamlItem) {
+        yamlItem = null;
+        render();
+      }
+    });
+
+    function tickClock() {
+      const now = new Date();
+      clockEl.textContent = now.toTimeString().slice(0, 8);
+    }
+
+    tickClock();
+    setInterval(tickClock, 2000);
+    render();
+  </script>
+</body>
+</html>
