@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"ate9s/internal/client"
+	"github.com/spichen/ate9s/internal/client"
 
 	"github.com/charmbracelet/bubbles/table"
 	"github.com/charmbracelet/bubbles/textinput"

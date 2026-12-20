@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"ate9s/internal/client"
+	"github.com/spichen/ate9s/internal/client"
 
 	tea "github.com/charmbracelet/bubbletea"
 )

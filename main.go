@@ -8,25 +8,33 @@ import (
 	"strings"
 	"time"
 
-	"ate9s/internal/client"
-	"ate9s/internal/tui"
+	"github.com/spichen/ate9s/internal/client"
+	"github.com/spichen/ate9s/internal/tui"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
 
+var version = "dev"
+
 func main() {
 	var (
-		kubeconfig = flag.String("kubeconfig", "", "Path to kubeconfig file (defaults to standard KUBECONFIG / ~/.kube/config)")
-		k8sContext = flag.String("context", "", "Kubeconfig context to use")
-		endpoint   = flag.String("endpoint", "", "Direct ate-api-server gRPC endpoint (if empty, auto port-forwards)")
-		tokenFile  = flag.String("token-file", "", "Path to bearer token for ate-api-server (defaults to minting an ate-client ServiceAccount token)")
-		namespace  = flag.String("namespace", "", "Substrate system namespace (defaults to ATE_NAMESPACE or ate-system)")
-		atespace   = flag.String("atespace", "", "Initial atespace filter (empty = all atespaces)")
-		viewFlag   = flag.String("view", "actors", "Initial view: actors, templates, pools, workers")
-		refresh    = flag.Duration("refresh", 2*time.Second, "Refresh interval for control-plane resources")
-		demo       = flag.Bool("demo", false, "Run with built-in synthetic Substrate data (no cluster required)")
+		kubeconfig  = flag.String("kubeconfig", "", "Path to kubeconfig file (defaults to standard KUBECONFIG / ~/.kube/config)")
+		k8sContext  = flag.String("context", "", "Kubeconfig context to use")
+		endpoint    = flag.String("endpoint", "", "Direct ate-api-server gRPC endpoint (if empty, auto port-forwards)")
+		tokenFile   = flag.String("token-file", "", "Path to bearer token for ate-api-server (defaults to minting an ate-client ServiceAccount token)")
+		namespace   = flag.String("namespace", "", "Substrate system namespace (defaults to ATE_NAMESPACE or ate-system)")
+		atespace    = flag.String("atespace", "", "Initial atespace filter (empty = all atespaces)")
+		viewFlag    = flag.String("view", "actors", "Initial view: actors, templates, pools, workers")
+		refresh     = flag.Duration("refresh", 2*time.Second, "Refresh interval for control-plane resources")
+		demo        = flag.Bool("demo", false, "Run with built-in synthetic Substrate data (no cluster required)")
+		showVersion = flag.Bool("version", false, "Print version and exit")
 	)
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Printf("ate9s %s\n", version)
+		return
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

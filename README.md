@@ -1,42 +1,89 @@
 # ate9s
 
-A `k9s`-style real-time Terminal User Interface (TUI) for **Agent Substrate**, built with Go and [Bubble Tea](https://github.com/charmbracelet/bubbletea).
+A `k9s`-style real-time Terminal User Interface (TUI) for [Agent Substrate](https://github.com/agent-substrate/substrate).
 
-## Features
+Inspect **Actors**, **ActorTemplates**, **WorkerPools**, and **Workers** live from your terminal with instant Kubernetes `WorkerPool` watch updates, `:` command navigation, `/` filtering, and a built-in YAML viewer.
 
-- **4 live resource views**:
-  - `[1]` **Actors** (from `ate-api-server` gRPC)
-  - `[2]` **ActorTemplates** (from `ate-api-server` gRPC)
-  - `[3]` **WorkerPools** (from Kubernetes CRDs with a live `SharedInformer` watch)
-  - `[4]` **Workers** (from `ate-api-server` gRPC)
-- **`k9s`-style navigation**:
-  - `:` command bar (`:actors`, `:templates`/`:at`, `:pools`/`:wp`, `:workers`/`:wk`, `:atespace <name>`/`:as all`, `:q`)
-  - `/` live substring filter across all visible columns
-  - `a` cycle atespace filter
-  - `Enter` / `y` inspect full resource YAML in a scrollable viewport
-  - `r` force immediate refresh, `?` help overlay, `q` / `Ctrl+C` quit
-- **Zero-config cluster connection**:
-  - Automatically loads your kubeconfig, discovers Substrate's `ClusterTrustBundle`, mints & auto-refreshes an `ate-client` ServiceAccount bearer token, and port-forwards to `ate-system/api:443` when `--endpoint` is omitted.
-- **Built-in `--demo` mode** to preview the TUI without a live cluster.
+---
 
-## Quick Start
+## Installation
+
+### Option 1: Download a pre-built binary (Recommended)
+
+Grab the latest release archive for your OS/architecture from [GitHub Releases](https://github.com/spichen/ate9s/releases/latest):
+
+#### macOS (Apple Silicon)
+```bash
+VERSION=$(curl -s https://api.github.com/repos/spichen/ate9s/releases/latest | grep '"tag_name"' | cut -d '"' -f 4)
+curl -sSL "https://github.com/spichen/ate9s/releases/download/${VERSION}/ate9s_${VERSION#v}_darwin_arm64.tar.gz" | tar -xz
+sudo mv ate9s /usr/local/bin/
+```
+
+#### macOS (Intel)
+```bash
+VERSION=$(curl -s https://api.github.com/repos/spichen/ate9s/releases/latest | grep '"tag_name"' | cut -d '"' -f 4)
+curl -sSL "https://github.com/spichen/ate9s/releases/download/${VERSION}/ate9s_${VERSION#v}_darwin_amd64.tar.gz" | tar -xz
+sudo mv ate9s /usr/local/bin/
+```
+
+#### Linux (amd64 / arm64)
+```bash
+ARCH=amd64 # or arm64
+VERSION=$(curl -s https://api.github.com/repos/spichen/ate9s/releases/latest | grep '"tag_name"' | cut -d '"' -f 4)
+curl -sSL "https://github.com/spichen/ate9s/releases/download/${VERSION}/ate9s_${VERSION#v}_linux_${ARCH}.tar.gz" | tar -xz
+sudo mv ate9s /usr/local/bin/
+```
+
+### Option 2: Install with Go
+
+Requires Go 1.27+:
 
 ```bash
-# Preview with synthetic real-time data (no cluster required)
-go run . --demo
+go install github.com/spichen/ate9s@latest
+```
 
-# Connect to your current kubeconfig context
-go run .
+### Option 3: Build from source
 
-# Start directly on WorkerPools or ActorTemplates
-go run . --view pools
-go run . --view templates --atespace prod
-
-# Build standalone binary
+```bash
+git clone https://github.com/spichen/ate9s.git
+cd ate9s
 go build -o bin/ate9s .
 ```
 
-## Flags
+---
+
+## Usage
+
+### Connect to your cluster
+
+By default, `ate9s` reads your active kubeconfig (`~/.kube/config` or `$KUBECONFIG`), watches `WorkerPool` CRDs directly via Kubernetes, discovers Substrate's `ClusterTrustBundle`, mints an `ate-client` ServiceAccount bearer token, and automatically port-forwards to `ate-system/api:443`:
+
+```bash
+ate9s
+```
+
+### Common examples
+
+```bash
+# Preview the TUI without a cluster using synthetic real-time data
+ate9s --demo
+
+# Start directly on WorkerPools or ActorTemplates
+ate9s --view pools
+ate9s --view templates
+
+# Scope to a specific atespace
+ate9s --atespace prod
+
+# Use a specific kubeconfig context or direct gRPC endpoint
+ate9s --context gke_my-project_us-central1_substrate
+ate9s --endpoint localhost:8443 --token-file ./token.txt
+
+# Change control-plane refresh interval (default 2s)
+ate9s --refresh 1s
+```
+
+### Flags
 
 | Flag | Default | Description |
 |---|---|---|
@@ -46,10 +93,46 @@ go build -o bin/ate9s .
 | `--token-file` | *(mint SA token)* | Path to bearer token file |
 | `--namespace` | `ate-system` | Substrate system namespace (or `ATE_NAMESPACE`) |
 | `--atespace` | *(all)* | Initial atespace filter |
-| `--view` | `actors` | Initial view (`actors`, `templates`, `pools`, `workers`) |
-| `--refresh` | `2s` | Control-plane refresh interval |
-| `--demo` | `false` | Run with synthetic in-memory data |
+| `--view` | `actors` | Initial view: `actors`, `templates`, `pools`, `workers` |
+| `--refresh` | `2s` | Control-plane polling interval |
+| `--demo` | `false` | Run with built-in synthetic data |
+| `--version` | `false` | Print version and exit |
 
-## Local Substrate Dependency
+---
 
-`go.mod` uses a local `replace go.ate.dev/substrate => ...` pointing to your local Substrate checkout. Update that path if you move the Substrate repository.
+## Keybindings & Commands
+
+| Key | Action |
+|---|---|
+| `1` / `2` / `3` / `4` | Switch between **Actors**, **ActorTemplates**, **WorkerPools**, and **Workers** |
+| `Tab` / `Shift+Tab` | Cycle resource views |
+| `↑` / `↓` or `j` / `k` | Navigate table rows |
+| `Enter` or `y` | Inspect selected resource as YAML (`Esc` / `q` to close) |
+| `/` | Live substring filter across all columns (`Esc` to clear) |
+| `:` | Open `k9s`-style command bar |
+| `a` | Cycle active atespace filter |
+| `r` | Force immediate refresh |
+| `?` | Toggle help overlay |
+| `q` / `Ctrl+C` | Quit |
+
+### Command bar (`:`)
+
+- `:actors` / `:ac` — Actors view
+- `:templates` / `:at` — ActorTemplates view
+- `:pools` / `:wp` — WorkerPools view
+- `:workers` / `:wk` — Workers view
+- `:atespace <name>` / `:as all` — Filter by atespace (or reset to all)
+- `:q` / `:quit` — Quit
+
+---
+
+## Releasing a New Version
+
+Tag a commit with `vX.Y.Z` and push (or run the **Release** workflow manually from the GitHub Actions tab):
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+GitHub Actions automatically runs tests, cross-compiles binaries for macOS, Linux, and Windows, generates `checksums.txt`, and publishes a GitHub Release.
