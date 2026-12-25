@@ -5,8 +5,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"go.ate.dev/substrate/pkg/api/v1alpha1"
-	"go.ate.dev/substrate/pkg/proto/ateapipb"
+	ateapipb "go.ate.dev/substrate/api/ateapi/v1"
+	atev1 "go.ate.dev/substrate/api/infra/k8s/ate/v1"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -161,26 +161,20 @@ func (d *DemoDataSource) FetchSnapshot(_ context.Context, atespace string) Snaps
 			WorkerNamespace: "ate-workers",
 			WorkerPool:      "gvisor-pool",
 			WorkerPod:       "gvisor-pool-7d9f8c-abc12",
-			SandboxClass:    "gvisor",
 			Status: &ateapipb.WorkerStatus{
 				State: ateapipb.WorkerState_WORKER_STATE_ACTIVE,
+				SandboxClasses: []*ateapipb.WorkerSandboxClass{
+					{SandboxClass: "gvisor"},
+				},
 				Allocated: &ateapipb.WorkerResources{
-					Actors: 3,
-					Resources: &ateapipb.Resources{
-						Limits: []*ateapipb.Limits{
-							{Name: "cpu", Quantity: "1500m"},
-							{Name: "memory", Quantity: "3Gi"},
-						},
-					},
+					Actors:        3,
+					CpuMillicores: 1500,
+					MemoryBytes:   3 << 30,
 				},
 				Capacity: &ateapipb.WorkerResources{
-					Actors: 10,
-					Resources: &ateapipb.Resources{
-						Limits: []*ateapipb.Limits{
-							{Name: "cpu", Quantity: "4"},
-							{Name: "memory", Quantity: "16Gi"},
-						},
-					},
+					Actors:        10,
+					CpuMillicores: 4000,
+					MemoryBytes:   16 << 30,
 				},
 			},
 		},
@@ -189,83 +183,77 @@ func (d *DemoDataSource) FetchSnapshot(_ context.Context, atespace string) Snaps
 			WorkerNamespace: "ate-workers",
 			WorkerPool:      "microvm-pool",
 			WorkerPod:       "microvm-pool-5c4b2d-xyz90",
-			SandboxClass:    "microvm",
 			Status: &ateapipb.WorkerStatus{
 				State: ateapipb.WorkerState_WORKER_STATE_ACTIVE,
+				SandboxClasses: []*ateapipb.WorkerSandboxClass{
+					{SandboxClass: "microvm"},
+				},
 				Allocated: &ateapipb.WorkerResources{
-					Actors: 1,
-					Resources: &ateapipb.Resources{
-						Limits: []*ateapipb.Limits{
-							{Name: "cpu", Quantity: "2"},
-							{Name: "memory", Quantity: "4Gi"},
-						},
-					},
+					Actors:        1,
+					CpuMillicores: 2000,
+					MemoryBytes:   4 << 30,
 				},
 				Capacity: &ateapipb.WorkerResources{
-					Actors: 4,
-					Resources: &ateapipb.Resources{
-						Limits: []*ateapipb.Limits{
-							{Name: "cpu", Quantity: "8"},
-							{Name: "memory", Quantity: "32Gi"},
-						},
-					},
+					Actors:        4,
+					CpuMillicores: 8000,
+					MemoryBytes:   32 << 30,
 				},
 			},
 		},
 	}
 
-	pools := []*v1alpha1.WorkerPool{
+	pools := []*atev1.WorkerPool{
 		{
-			TypeMeta: metav1.TypeMeta{APIVersion: "ate.dev/v1alpha1", Kind: "WorkerPool"},
+			TypeMeta: metav1.TypeMeta{APIVersion: "ate.dev/v1", Kind: "WorkerPool"},
 			ObjectMeta: metav1.ObjectMeta{
 				Namespace:         "ate-workers",
 				Name:              "gvisor-pool",
 				CreationTimestamp: metav1.NewTime(now.Add(-72 * time.Hour)),
 			},
-			Spec: v1alpha1.WorkerPoolSpec{
+			Spec: atev1.WorkerPoolSpec{
 				Replicas:    5,
 				WorkerImage: "gcr.io/substrate/ateworker-gvisor:latest",
-				SandboxClasses: []v1alpha1.WorkerPoolSandboxClass{
-					{Name: v1alpha1.SandboxClass("gvisor")},
+				SandboxClasses: []atev1.WorkerPoolSandboxClass{
+					{Name: atev1.SandboxClass("gvisor")},
 				},
 			},
-			Status: v1alpha1.WorkerPoolStatus{
+			Status: atev1.WorkerPoolStatus{
 				Replicas:      5,
 				ReadyReplicas: 5,
-				SandboxClasses: []v1alpha1.WorkerPoolSandboxClassStatus{
+				SandboxClasses: []atev1.WorkerPoolSandboxClassStatus{
 					{
-						Name:      v1alpha1.SandboxClass("gvisor"),
-						ConfigRef: &v1alpha1.SandboxConfigReference{Name: "gvisor-default-v1"},
+						Name:      atev1.SandboxClass("gvisor"),
+						ConfigRef: &atev1.SandboxConfigReference{Name: "gvisor-default-v1"},
 						Conditions: []metav1.Condition{
-							{Type: v1alpha1.WorkerPoolSandboxClassConditionResolved, Status: metav1.ConditionTrue, Reason: v1alpha1.WorkerPoolReasonResolved},
+							{Type: atev1.WorkerPoolSandboxClassConditionResolved, Status: metav1.ConditionTrue, Reason: atev1.WorkerPoolReasonResolved},
 						},
 					},
 				},
 			},
 		},
 		{
-			TypeMeta: metav1.TypeMeta{APIVersion: "ate.dev/v1alpha1", Kind: "WorkerPool"},
+			TypeMeta: metav1.TypeMeta{APIVersion: "ate.dev/v1", Kind: "WorkerPool"},
 			ObjectMeta: metav1.ObjectMeta{
 				Namespace:         "ate-workers",
 				Name:              "microvm-pool",
 				CreationTimestamp: metav1.NewTime(now.Add(-18 * time.Hour)),
 			},
-			Spec: v1alpha1.WorkerPoolSpec{
+			Spec: atev1.WorkerPoolSpec{
 				Replicas:    3,
 				WorkerImage: "gcr.io/substrate/ateworker-microvm:latest",
-				SandboxClasses: []v1alpha1.WorkerPoolSandboxClass{
-					{Name: v1alpha1.SandboxClass("microvm")},
+				SandboxClasses: []atev1.WorkerPoolSandboxClass{
+					{Name: atev1.SandboxClass("microvm")},
 				},
 			},
-			Status: v1alpha1.WorkerPoolStatus{
+			Status: atev1.WorkerPoolStatus{
 				Replicas:      3,
 				ReadyReplicas: 2,
-				SandboxClasses: []v1alpha1.WorkerPoolSandboxClassStatus{
+				SandboxClasses: []atev1.WorkerPoolSandboxClassStatus{
 					{
-						Name:      v1alpha1.SandboxClass("microvm"),
-						ConfigRef: &v1alpha1.SandboxConfigReference{Name: "microvm-kvm-v1"},
+						Name:      atev1.SandboxClass("microvm"),
+						ConfigRef: &atev1.SandboxConfigReference{Name: "microvm-kvm-v1"},
 						Conditions: []metav1.Condition{
-							{Type: v1alpha1.WorkerPoolSandboxClassConditionResolved, Status: metav1.ConditionTrue, Reason: v1alpha1.WorkerPoolReasonResolved},
+							{Type: atev1.WorkerPoolSandboxClassConditionResolved, Status: metav1.ConditionTrue, Reason: atev1.WorkerPoolReasonResolved},
 						},
 					},
 				},

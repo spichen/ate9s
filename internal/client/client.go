@@ -11,10 +11,10 @@ import (
 	"sync"
 	"time"
 
-	"go.ate.dev/substrate/pkg/api/v1alpha1"
+	ateapipb "go.ate.dev/substrate/api/ateapi/v1"
+	atev1 "go.ate.dev/substrate/api/infra/k8s/ate/v1"
 	ateclientset "go.ate.dev/substrate/pkg/client/clientset/versioned"
 	ateinformers "go.ate.dev/substrate/pkg/client/informers/externalversions"
-	"go.ate.dev/substrate/pkg/proto/ateapipb"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	authv1 "k8s.io/api/authentication/v1"
@@ -62,7 +62,7 @@ type Snapshot struct {
 	Actors          []*ateapipb.Actor
 	ActorTemplates  []*ateapipb.ActorTemplate
 	Workers         []*ateapipb.Worker
-	WorkerPools     []*v1alpha1.WorkerPool
+	WorkerPools     []*atev1.WorkerPool
 	Atespaces       []string
 	FetchedAt       time.Time
 	ControlPlaneErr error
@@ -156,14 +156,14 @@ func (d *LiveDataSource) FetchSnapshot(ctx context.Context, atespace string) Sna
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		list, err := d.ateKube.ApiV1alpha1().WorkerPools(metav1.NamespaceAll).List(ctx, metav1.ListOptions{})
+		list, err := d.ateKube.AteV1().WorkerPools(metav1.NamespaceAll).List(ctx, metav1.ListOptions{})
 		mu.Lock()
 		defer mu.Unlock()
 		if err != nil {
 			snap.KubeErr = err
 			return
 		}
-		pools := make([]*v1alpha1.WorkerPool, len(list.Items))
+		pools := make([]*atev1.WorkerPool, len(list.Items))
 		for i := range list.Items {
 			pools[i] = list.Items[i].DeepCopy()
 		}
@@ -251,7 +251,7 @@ func (d *LiveDataSource) WatchWorkerPools(ctx context.Context) <-chan struct{} {
 	}
 
 	factory := ateinformers.NewSharedInformerFactory(d.ateKube, 30*time.Second)
-	informer := factory.Api().V1alpha1().WorkerPools().Informer()
+	informer := factory.Ate().V1().WorkerPools().Informer()
 	notify := func() {
 		select {
 		case ch <- struct{}{}:

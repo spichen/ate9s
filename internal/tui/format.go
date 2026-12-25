@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/charmbracelet/bubbles/table"
-	"go.ate.dev/substrate/pkg/api/v1alpha1"
-	"go.ate.dev/substrate/pkg/proto/ateapipb"
+	ateapipb "go.ate.dev/substrate/api/ateapi/v1"
+	atev1 "go.ate.dev/substrate/api/infra/k8s/ate/v1"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -57,25 +57,72 @@ func shortWorkerState(s ateapipb.WorkerState) string {
 	return name
 }
 
-func resourceLimit(res *ateapipb.Resources, name string) string {
-	for _, limit := range res.GetLimits() {
-		if limit.GetName() == name {
-			return limit.GetQuantity()
-		}
+func formatCPU(millicores int64) string {
+	if millicores <= 0 {
+		return "0"
 	}
-	return ""
+	if millicores%1000 == 0 {
+		return fmt.Sprintf("%d", millicores/1000)
+	}
+	return fmt.Sprintf("%dm", millicores)
 }
 
-func workerResourceColumn(w *ateapipb.Worker, name string) string {
-	capVal := resourceLimit(w.GetStatus().GetCapacity().GetResources(), name)
-	if capVal == "" {
+func formatMemory(bytes int64) string {
+	if bytes <= 0 {
+		return "0"
+	}
+	const (
+		ki = 1 << 10
+		mi = 1 << 20
+		gi = 1 << 30
+	)
+	switch {
+	case bytes >= gi && bytes%gi == 0:
+		return fmt.Sprintf("%dGi", bytes/gi)
+	case bytes >= gi:
+		return fmt.Sprintf("%.1fGi", float64(bytes)/float64(gi))
+	case bytes >= mi:
+		return fmt.Sprintf("%dMi", bytes/mi)
+	case bytes >= ki:
+		return fmt.Sprintf("%dKi", bytes/ki)
+	default:
+		return fmt.Sprintf("%dB", bytes)
+	}
+}
+
+func workerCPUColumn(w *ateapipb.Worker) string {
+	capVal := w.GetStatus().GetCapacity().GetCpuMillicores()
+	if capVal <= 0 {
 		return "-"
 	}
-	allocVal := resourceLimit(w.GetStatus().GetAllocated().GetResources(), name)
-	if allocVal == "" {
-		allocVal = "0"
+	allocVal := w.GetStatus().GetAllocated().GetCpuMillicores()
+	return formatCPU(allocVal) + "/" + formatCPU(capVal)
+}
+
+func workerMemoryColumn(w *ateapipb.Worker) string {
+	capVal := w.GetStatus().GetCapacity().GetMemoryBytes()
+	if capVal <= 0 {
+		return "-"
 	}
-	return allocVal + "/" + capVal
+	allocVal := w.GetStatus().GetAllocated().GetMemoryBytes()
+	return formatMemory(allocVal) + "/" + formatMemory(capVal)
+}
+
+func workerSandboxClasses(w *ateapipb.Worker) string {
+	classes := w.GetStatus().GetSandboxClasses()
+	if len(classes) == 0 {
+		return "-"
+	}
+	names := make([]string, 0, len(classes))
+	for _, sc := range classes {
+		if n := sc.GetSandboxClass(); n != "" {
+			names = append(names, n)
+		}
+	}
+	if len(names) == 0 {
+		return "-"
+	}
+	return strings.Join(names, ",")
 }
 
 func sortedActors(in []*ateapipb.Actor) []*ateapipb.Actor {
@@ -103,9 +150,9 @@ func sortedActorTemplates(in []*ateapipb.ActorTemplate) []*ateapipb.ActorTemplat
 	return out
 }
 
-func sortedWorkerPools(in []*v1alpha1.WorkerPool) []*v1alpha1.WorkerPool {
+func sortedWorkerPools(in []*atev1.WorkerPool) []*atev1.WorkerPool {
 	out := slices.Clone(in)
-	slices.SortFunc(out, func(a, b *v1alpha1.WorkerPool) int {
+	slices.SortFunc(out, func(a, b *atev1.WorkerPool) int {
 		if c := cmp.Compare(a.Namespace, b.Namespace); c != 0 {
 			return c
 		}
@@ -180,7 +227,7 @@ func actorTemplateRow(t *ateapipb.ActorTemplate, now time.Time) table.Row {
 	}
 }
 
-func workerPoolRow(p *v1alpha1.WorkerPool, now time.Time) table.Row {
+func workerPoolRow(p *atev1.WorkerPool, now time.Time) table.Row {
 	class := string(p.Spec.DefaultSandboxClass())
 	if class == "" {
 		class = "-"
@@ -192,7 +239,7 @@ func workerPoolRow(p *v1alpha1.WorkerPool, now time.Time) table.Row {
 	resolved := "Unknown"
 	for _, sc := range p.Status.SandboxClasses {
 		for _, cond := range sc.Conditions {
-			if cond.Type == v1alpha1.WorkerPoolSandboxClassConditionResolved {
+			if cond.Type == atev1.WorkerPoolSandboxClassConditionResolved {
 				resolved = string(cond.Status)
 				if cond.Status != metav1.ConditionTrue && cond.Reason != "" {
 					resolved += " (" + cond.Reason + ")"
@@ -219,18 +266,15 @@ func workerRow(w *ateapipb.Worker, now time.Time) table.Row {
 	if pod == "/" {
 		pod = "-"
 	}
-	class := w.GetSandboxClass()
-	if class == "" {
-		class = "-"
-	}
+	class := workerSandboxClasses(w)
 	return table.Row{
 		w.GetMetadata().GetName(),
 		w.GetWorkerPool(),
 		class,
 		shortWorkerState(w.GetStatus().GetState()),
 		actors,
-		workerResourceColumn(w, "cpu"),
-		workerResourceColumn(w, "memory"),
+		workerCPUColumn(w),
+		workerMemoryColumn(w),
 		pod,
 		formatProtoAge(w.GetMetadata().GetCreateTime(), now),
 	}

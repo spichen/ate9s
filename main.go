@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -12,6 +13,8 @@ import (
 	"github.com/spichen/ate9s/internal/tui"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/go-logr/logr"
+	"k8s.io/klog/v2"
 )
 
 var version = "dev"
@@ -35,6 +38,10 @@ func main() {
 		fmt.Printf("ate9s %s\n", version)
 		return
 	}
+
+	// Suppress client-go klog output so reflector/watch errors never corrupt the TUI.
+	klog.SetLogger(logr.Discard())
+	klog.SetOutput(io.Discard)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
